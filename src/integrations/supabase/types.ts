@@ -27,6 +27,7 @@ export type Database = {
           title: string | null
           title_ar: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -64,6 +65,7 @@ export type Database = {
           quantity: number
           size_name: string | null
         }
+        ComputedFields: never
         Insert: {
           cart_id: string
           color_name?: string | null
@@ -94,6 +96,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -121,6 +124,7 @@ export type Database = {
           name_ar: string | null
           slug: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           display_order?: number | null
@@ -153,6 +157,7 @@ export type Database = {
           id: string
           order_id: string | null
         }
+        ComputedFields: never
         Insert: {
           coupon_id: string
           created_at?: string
@@ -195,6 +200,7 @@ export type Database = {
           updated_at: string
           used_count: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -233,6 +239,7 @@ export type Database = {
           name: string | null
           phone: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           city?: string | null
@@ -262,6 +269,7 @@ export type Database = {
           name_ar: string
           shipping_cost: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -292,6 +300,7 @@ export type Database = {
           quantity: number | null
           size_name: string | null
         }
+        ComputedFields: never
         Insert: {
           color_name?: string | null
           created_at?: string | null
@@ -336,6 +345,7 @@ export type Database = {
           subtotal: number | null
           total: number | null
         }
+        ComputedFields: never
         Insert: {
           coupon_code?: string | null
           created_at?: string | null
@@ -384,6 +394,7 @@ export type Database = {
           product_id: string
           quantity: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -411,6 +422,7 @@ export type Database = {
           name_ar: string | null
           price: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           description?: string | null
@@ -442,6 +454,7 @@ export type Database = {
           id: string | null
           product_id: string | null
         }
+        ComputedFields: never
         Insert: {
           color_code?: string | null
           color_name?: string | null
@@ -468,6 +481,7 @@ export type Database = {
           image_url: string
           product_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_order?: number
@@ -494,6 +508,7 @@ export type Database = {
           offer_price: number | null
           product_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           free_shipping?: boolean | null
@@ -523,6 +538,7 @@ export type Database = {
           size_name: string | null
           stock_quantity: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string | null
@@ -567,6 +583,7 @@ export type Database = {
           stock_quantity: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           created_at?: string | null
@@ -632,6 +649,7 @@ export type Database = {
           source: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string | null
@@ -677,6 +695,7 @@ export type Database = {
           secondary_color: string | null
           slug: string | null
         }
+        ComputedFields: never
         Insert: {
           accent_color?: string | null
           background_color?: string | null
