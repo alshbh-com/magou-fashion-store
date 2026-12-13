@@ -1,3 +1,4 @@
+import { validSize, normalizeSize } from "@/lib/storeRules";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -26,6 +27,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 interface Product {
   id: string;
   name_ar: string;
+  name: string;
+  price: number;
+  stock_quantity: number;
 }
 
 interface ProductColor {
@@ -83,7 +87,7 @@ const ColorSizeManagement = () => {
           color_name_ar: editColorForm.color_name_ar,
           color_code: editColorForm.color_code,
         })
-        .eq("id", editingColorId);
+        .eq("id", editingColorId).select("id").single();
       if (error) throw error;
       toast.success("تم تحديث اللون");
       setEditingColorId(null);
@@ -100,7 +104,8 @@ const ColorSizeManagement = () => {
   };
 
   const saveEditSize = async () => {
-    if (!editingSizeId) return;
+    if (!editingSizeId || !validSize(editSizeForm.size_name, editSizeForm.price, editSizeForm.stock_quantity)) return toast.error("أدخل مقاساً وسعراً أكبر من صفر ومخزوناً صحيحاً");
+    if (sizes.some(s => s.id !== editingSizeId && normalizeSize(s.size_name) === normalizeSize(editSizeForm.size_name))) return toast.error("المقاس موجود بالفعل، عدّل المقاس الحالي");
     try {
       const { error } = await supabase
         .from("product_sizes")
@@ -109,7 +114,7 @@ const ColorSizeManagement = () => {
           price: editSizeForm.price,
           stock_quantity: editSizeForm.stock_quantity,
         })
-        .eq("id", editingSizeId);
+        .eq("id", editingSizeId).select("id").single();
       if (error) throw error;
       toast.success("تم تحديث المقاس");
       setEditingSizeId(null);
@@ -135,7 +140,7 @@ const ColorSizeManagement = () => {
     try {
       const { data, error } = await supabase
         .from("products")
-        .select("id, name_ar")
+        .select("id, name_ar, name, price, stock_quantity")
         .order("name_ar");
 
       if (error) throw error;
@@ -191,6 +196,7 @@ const ColorSizeManagement = () => {
     try {
       const { error } = await supabase.from("product_colors").insert([
         {
+          id: crypto.randomUUID(),
           product_id: selectedProductId,
           color_name: colorForm.color_name_ar, // Use Arabic for English too
           color_name_ar: colorForm.color_name_ar,
@@ -216,7 +222,7 @@ const ColorSizeManagement = () => {
       const { error } = await supabase
         .from("product_colors")
         .delete()
-        .eq("id", id);
+        .eq("id", id).select("id").single();
 
       if (error) throw error;
 
@@ -229,14 +235,16 @@ const ColorSizeManagement = () => {
   };
 
   const addSize = async () => {
-    if (!selectedProductId || !sizeForm.size_name) {
-      toast.error("الرجاء اختيار منتج وإدخال اسم المقاس");
+    if (!selectedProductId || !validSize(sizeForm.size_name, sizeForm.price, sizeForm.stock_quantity)) {
+      toast.error("الرجاء اختيار منتج وإدخال مقاس وسعر أكبر من صفر ومخزون صحيح");
       return;
     }
 
+    if (sizes.some(s => normalizeSize(s.size_name) === normalizeSize(sizeForm.size_name))) return toast.error("المقاس موجود بالفعل، عدّل المقاس الحالي");
     try {
       const { error } = await supabase.from("product_sizes").insert([
         {
+          id: crypto.randomUUID(),
           product_id: selectedProductId,
           size_name: sizeForm.size_name,
           price: sizeForm.price,
@@ -247,7 +255,7 @@ const ColorSizeManagement = () => {
       if (error) throw error;
 
       toast.success("تم إضافة المقاس");
-      setSizeForm({ size_name: "", price: 0, stock_quantity: 0 });
+      setSizeForm({ size_name: "", price: products.find(p => p.id === selectedProductId)?.price || 0, stock_quantity: products.find(p => p.id === selectedProductId)?.stock_quantity || 0 });
       fetchProductSizes();
     } catch (error) {
       console.error("Error adding size:", error);
@@ -262,7 +270,7 @@ const ColorSizeManagement = () => {
       const { error } = await supabase
         .from("product_sizes")
         .delete()
-        .eq("id", id);
+        .eq("id", id).select("id").single();
 
       if (error) throw error;
 
@@ -289,14 +297,14 @@ const ColorSizeManagement = () => {
       <Card className="p-6">
         <div className="mb-6">
           <Label>اختر المنتج</Label>
-          <Select value={selectedProductId} onValueChange={setSelectedProductId}>
+          <Select value={selectedProductId} onValueChange={id => { setSelectedProductId(id); setColors([]); setSizes([]); setEditingSizeId(null); setEditingColorId(null); const p = products.find(p => p.id === id); setSizeForm({ size_name: "", price: p?.price || 0, stock_quantity: p?.stock_quantity || 0 }); }}>
             <SelectTrigger>
               <SelectValue placeholder="اختر المنتج" />
             </SelectTrigger>
             <SelectContent>
               {products.map((product) => (
                 <SelectItem key={product.id} value={product.id}>
-                  {product.name_ar}
+                  {product.name_ar || product.name}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -313,7 +321,7 @@ const ColorSizeManagement = () => {
             <TabsContent value="colors" className="space-y-4">
               <Card className="p-4">
                 <h3 className="font-bold mb-4">إضافة لون جديد</h3>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <Label>اسم اللون</Label>
                     <Input
@@ -403,7 +411,7 @@ const ColorSizeManagement = () => {
             <TabsContent value="sizes" className="space-y-4">
               <Card className="p-4">
                 <h3 className="font-bold mb-4">إضافة مقاس جديد</h3>
-                <div className="grid grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div>
                     <Label>المقاس</Label>
                     <Input
@@ -418,9 +426,11 @@ const ColorSizeManagement = () => {
                     <Label>السعر</Label>
                     <Input
                       type="number"
+                      min="0"
+                      step="any"
                       value={sizeForm.price}
                       onChange={(e) =>
-                        setSizeForm({ ...sizeForm, price: parseFloat(e.target.value) })
+                        setSizeForm({ ...sizeForm, price: parseFloat(e.target.value) || 0 })
                       }
                     />
                   </div>
@@ -428,9 +438,11 @@ const ColorSizeManagement = () => {
                     <Label>الكمية</Label>
                     <Input
                       type="number"
+                      min="0"
+                      step="any"
                       value={sizeForm.stock_quantity}
                       onChange={(e) =>
-                        setSizeForm({ ...sizeForm, stock_quantity: parseInt(e.target.value) })
+                        setSizeForm({ ...sizeForm, stock_quantity: parseInt(e.target.value) || 0 })
                       }
                     />
                   </div>
@@ -466,6 +478,8 @@ const ColorSizeManagement = () => {
                           <TableCell>
                             <Input
                               type="number"
+                      min="0"
+                      step="any"
                               value={editSizeForm.price}
                               onChange={(e) => setEditSizeForm({ ...editSizeForm, price: parseFloat(e.target.value) || 0 })}
                             />
@@ -473,6 +487,8 @@ const ColorSizeManagement = () => {
                           <TableCell>
                             <Input
                               type="number"
+                      min="0"
+                      step="any"
                               value={editSizeForm.stock_quantity}
                               onChange={(e) => setEditSizeForm({ ...editSizeForm, stock_quantity: parseInt(e.target.value) || 0 })}
                             />

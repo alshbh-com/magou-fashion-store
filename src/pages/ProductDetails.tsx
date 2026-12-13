@@ -1,3 +1,4 @@
+import { effectivePrice } from "@/lib/storeRules";
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +18,7 @@ interface Product {
   description: string;
   details: string;
   price: number;
+  offer_expires_at?: string | null;
   is_offer: boolean;
   offer_price: number | null;
   image_url: string | null;
@@ -157,7 +159,7 @@ const ProductDetails = () => {
       }
       setProduct(data);
       if (data) {
-        const price = data.is_offer && data.offer_price ? data.offer_price : data.price;
+        const price = effectivePrice(data);
         trackViewContent({
           content_id: data.id,
           content_name: data.name,
@@ -271,9 +273,7 @@ const ProductDetails = () => {
     
     // Get the base price (either from selected size or product's discounted price)
     const selectedSizeData = sizes.find(s => s.size_name === selectedSize);
-    const productEffectivePrice = product.is_offer && product.offer_price
-      ? product.offer_price
-      : product.price;
+    const productEffectivePrice = effectivePrice(product);
     const basePrice = selectedSizeData && selectedSizeData.price > 0 
       ? selectedSizeData.price 
       : productEffectivePrice;
@@ -364,6 +364,9 @@ const ProductDetails = () => {
       );
       return;
     }
+    const size = sizes.find(s => s.size_name === selectedSize);
+    const stock = size ? size.stock_quantity : product?.stock_quantity || 0;
+    if (newQuantity > stock) return toast.error("الكمية المطلوبة أكبر من المخزون المتاح");
     setQuantity(newQuantity);
     
     // Adjust color selections if needed
@@ -397,6 +400,9 @@ const ProductDetails = () => {
       return;
     }
     
+    const chosenSize = sizes.find(s => s.size_name === selectedSize);
+    if (quantity > (chosenSize ? chosenSize.stock_quantity : product.stock_quantity)) return toast.error("الكمية المطلوبة أكبر من المخزون المتاح");
+
     // Validation for colors
     const totalColors = getTotalSelectedColors();
     if (colors.length > 0 && totalColors === 0) {
@@ -473,9 +479,7 @@ const ProductDetails = () => {
 
     // Normal mode
     const selectedSizeData = sizes.find(s => s.size_name === selectedSize);
-    const productEffectivePrice = product.is_offer && product.offer_price
-      ? product.offer_price
-      : product.price;
+    const productEffectivePrice = effectivePrice(product);
     const basePrice = selectedSizeData && selectedSizeData.price > 0 
       ? selectedSizeData.price 
       : productEffectivePrice;
@@ -555,7 +559,7 @@ const ProductDetails = () => {
   }
 
   const currentPrice = getCurrentPrice();
-  const basePrice = product.is_offer && product.offer_price ? product.offer_price : product.price;
+  const basePrice = effectivePrice(product);
   const totalSavings = ((basePrice - currentPrice) * quantity).toFixed(2);
 
   return (
@@ -673,7 +677,7 @@ const ProductDetails = () => {
               <h3 className="font-semibold text-sm mb-2 text-primary">🎁 عروض الكمية</h3>
               <div className="space-y-1">
                 {offers.map((offer) => {
-                  const basePriceVal = product.is_offer && product.offer_price ? product.offer_price : product.price;
+                  const basePriceVal = effectivePrice(product);
                   const subtotal = basePriceVal * offer.min_quantity;
                   const isFreeShip = !!offer.free_shipping;
                   const discount = offer.offer_price > 0 ? offer.offer_price : 0;
@@ -849,7 +853,7 @@ const ProductDetails = () => {
                 المقاس (اختياري)
               </label>
               <div className="flex flex-wrap gap-2">
-                {sizes.map((size) => (
+                {sizes.filter(size => size.stock_quantity > 0).map((size) => (
                   <button
                     key={size.id}
                     onClick={() => setSelectedSize(size.size_name)}

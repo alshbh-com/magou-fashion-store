@@ -51,7 +51,7 @@ const Reviews = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!comment && !file) {
+    if (!comment.trim() && !file) {
       toast.error("اكتب تعليقاً أو أرفق صورة");
       return;
     }
@@ -62,6 +62,7 @@ const Reviews = () => {
         imageUrl = await uploadImageToImgbb(file);
       }
       const { error } = await supabase.from("reviews").insert({
+        id: crypto.randomUUID(),
         customer_name: name || null,
         comment: comment || null,
         image_url: imageUrl,
@@ -104,11 +105,11 @@ const Reviews = () => {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <Label>اسمك (اختياري)</Label>
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
+                <Input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
               </div>
               <div>
                 <Label>تعليقك</Label>
-                <Textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
+                <Textarea maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
               </div>
               <div>
                 <Label>صورة الإثبات (اختياري)</Label>

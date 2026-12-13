@@ -451,7 +451,7 @@ export type Database = {
           color_name: string | null
           color_name_ar: string | null
           created_at: string | null
-          id: string | null
+          id: string
           product_id: string | null
         }
         ComputedFields: never
@@ -460,7 +460,7 @@ export type Database = {
           color_name?: string | null
           color_name_ar?: string | null
           created_at?: string | null
-          id?: string | null
+          id?: string
           product_id?: string | null
         }
         Update: {
@@ -468,7 +468,7 @@ export type Database = {
           color_name?: string | null
           color_name_ar?: string | null
           created_at?: string | null
-          id?: string | null
+          id?: string
           product_id?: string | null
         }
         Relationships: []
@@ -532,7 +532,7 @@ export type Database = {
       product_sizes: {
         Row: {
           created_at: string | null
-          id: string | null
+          id: string
           price: number | null
           product_id: string | null
           size_name: string | null
@@ -541,7 +541,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string | null
-          id?: string | null
+          id?: string
           price?: number | null
           product_id?: string | null
           size_name?: string | null
@@ -549,7 +549,7 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
-          id?: string | null
+          id?: string
           price?: number | null
           product_id?: string | null
           size_name?: string | null
@@ -574,9 +574,11 @@ export type Database = {
           low_stock_alert: number | null
           name: string | null
           name_ar: string | null
+          offer_expires_at: string | null
           offer_price: number | null
           price: number | null
           rating: number | null
+          show_in_daily_offers: boolean
           show_in_new_arrivals: boolean | null
           show_in_offers: boolean | null
           size_pricing: Json | null
@@ -600,9 +602,11 @@ export type Database = {
           low_stock_alert?: number | null
           name?: string | null
           name_ar?: string | null
+          offer_expires_at?: string | null
           offer_price?: number | null
           price?: number | null
           rating?: number | null
+          show_in_daily_offers?: boolean
           show_in_new_arrivals?: boolean | null
           show_in_offers?: boolean | null
           size_pricing?: Json | null
@@ -625,9 +629,11 @@ export type Database = {
           low_stock_alert?: number | null
           name?: string | null
           name_ar?: string | null
+          offer_expires_at?: string | null
           offer_price?: number | null
           price?: number | null
           rating?: number | null
+          show_in_daily_offers?: boolean
           show_in_new_arrivals?: boolean | null
           show_in_offers?: boolean | null
           size_pricing?: Json | null
@@ -641,7 +647,7 @@ export type Database = {
           comment: string | null
           created_at: string | null
           customer_name: string | null
-          id: string | null
+          id: string
           image_url: string | null
           is_approved: boolean | null
           product_id: string | null
@@ -654,7 +660,7 @@ export type Database = {
           comment?: string | null
           created_at?: string | null
           customer_name?: string | null
-          id?: string | null
+          id?: string
           image_url?: string | null
           is_approved?: boolean | null
           product_id?: string | null
@@ -666,7 +672,7 @@ export type Database = {
           comment?: string | null
           created_at?: string | null
           customer_name?: string | null
-          id?: string | null
+          id?: string
           image_url?: string | null
           is_approved?: boolean | null
           product_id?: string | null

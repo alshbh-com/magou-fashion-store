@@ -1,3 +1,4 @@
+import { effectivePrice } from "@/lib/storeRules";
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ const ProductQuickView = ({ product, open, onOpenChange }: ProductQuickViewProps
     if (product && open) {
       fetchColors();
       fetchSizes();
+      setColors([]); setSizes([]); setSelectedColor(""); setSelectedSize("");
       setQuantity(1);
     }
   }, [product, open]);
@@ -84,7 +86,7 @@ const ProductQuickView = ({ product, open, onOpenChange }: ProductQuickViewProps
       if (error) throw error;
       setSizes(data || []);
       if (data && data.length > 0) {
-        setSelectedSize(data[0].size_name);
+        setSelectedSize(data.find(s => s.stock_quantity > 0)?.size_name || "");
       }
     } catch (error) {
       console.error("Error fetching sizes:", error);
@@ -99,7 +101,7 @@ const ProductQuickView = ({ product, open, onOpenChange }: ProductQuickViewProps
       if (sizeData && sizeData.price) return sizeData.price;
     }
     
-    return product.is_offer && product.offer_price ? product.offer_price : product.price;
+    return effectivePrice(product);
   };
 
   const handleAddToCart = () => {
@@ -117,16 +119,9 @@ const ProductQuickView = ({ product, open, onOpenChange }: ProductQuickViewProps
 
     const currentPrice = getCurrentPrice();
 
-    for (let i = 0; i < quantity; i++) {
-      addToCart({
-        id: product.id,
-        name: product.name,
-        price: currentPrice,
-        image_url: product.image_url,
-        color: selectedColor || undefined,
-        size: selectedSize || undefined,
-      });
-    }
+    const selected = sizes.find(s => s.size_name === selectedSize);
+    if (quantity > Math.min(24, selected ? selected.stock_quantity : product.stock_quantity)) return toast.error("الكمية المطلوبة غير متاحة");
+    addToCart({ id: product.id, name: product.name, price: currentPrice, image_url: product.image_url, quantity, color: selectedColor || undefined, size: selectedSize || undefined });
 
     toast.success(`تم إضافة ${quantity} من ${product.name} إلى السلة`);
     onOpenChange(false);
@@ -196,7 +191,7 @@ const ProductQuickView = ({ product, open, onOpenChange }: ProductQuickViewProps
               <div>
                 <label className="block text-sm font-medium mb-2">المقاس</label>
                 <div className="flex flex-wrap gap-2">
-                  {sizes.map((size) => (
+                  {sizes.filter(size => size.stock_quantity > 0).map((size) => (
                     <button
                       key={size.id}
                       onClick={() => setSelectedSize(size.size_name)}
@@ -228,7 +223,7 @@ const ProductQuickView = ({ product, open, onOpenChange }: ProductQuickViewProps
                   variant="outline"
                   size="icon"
                   onClick={() => setQuantity(quantity + 1)}
-                  disabled={quantity >= product.stock_quantity}
+                  disabled={quantity >= Math.min(24, sizes.find(s => s.size_name === selectedSize)?.stock_quantity ?? product.stock_quantity)}
                 >
                   <Plus className="h-4 w-4" />
                 </Button>

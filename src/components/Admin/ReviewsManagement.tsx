@@ -56,7 +56,7 @@ const ReviewsManagement = () => {
   const fetchReviews = async () => {
     const { data, error } = await supabase
       .from("reviews")
-      .select("*, products(name)")
+      .select("*")
       .order("created_at", { ascending: false });
     if (error) {
       toast.error("فشل التحميل");
@@ -68,7 +68,7 @@ const ReviewsManagement = () => {
 
   const addReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file && !comment && !name) {
+    if (!file && !comment.trim()) {
       return toast.error("أضف صورة أو تعليقاً");
     }
     setUploading(true);
@@ -78,6 +78,7 @@ const ReviewsManagement = () => {
         url = await uploadImageToImgbb(file);
       }
       const { error } = await supabase.from("reviews").insert({
+        id: crypto.randomUUID(),
         product_id: productId || null,
         customer_name: name || null,
         comment: comment || null,
@@ -106,7 +107,7 @@ const ReviewsManagement = () => {
     const { error } = await supabase
       .from("reviews")
       .update({ is_approved: !r.is_approved })
-      .eq("id", r.id);
+      .eq("id", r.id).select("id").single();
     if (error) return toast.error("فشل التحديث");
     toast.success(r.is_approved ? "تم الإخفاء" : "تم الموافقة");
     fetchReviews();
@@ -114,7 +115,7 @@ const ReviewsManagement = () => {
 
   const remove = async (id: string) => {
     if (!confirm("حذف التقييم؟")) return;
-    const { error } = await supabase.from("reviews").delete().eq("id", id);
+    const { error } = await supabase.from("reviews").delete().eq("id", id).select("id").single();
     if (error) return toast.error("فشل الحذف");
     toast.success("تم الحذف");
     fetchReviews();
@@ -221,9 +222,9 @@ const ReviewsManagement = () => {
                   </Badge>
                 </div>
                 <div className="p-3 space-y-2">
-                  {r.products?.name && (
+                  {products.find(p => p.id === r.product_id)?.name && (
                     <p className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded inline-block">
-                      {r.products.name}
+                      {products.find(p => p.id === r.product_id)?.name}
                     </p>
                   )}
                   <div className="flex">

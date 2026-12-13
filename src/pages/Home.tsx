@@ -9,6 +9,9 @@ import { toast } from "sonner";
 import { useCart } from "@/contexts/CartContext";
 import BannersSection from "@/components/BannersSection";
 import ProductQuickView from "@/components/ProductQuickView";
+import DailyOffers from "@/components/DailyOffers";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { effectivePrice } from "@/lib/storeRules";
 
 interface Product {
   id: string;
@@ -31,23 +34,30 @@ interface Category {
 }
 
 const Home = () => {
-  const [products, setProducts] = useState<Product[]>([]);
+  const queryClient = useQueryClient();
+  const { data: products = [], isPending: loading, isError, refetch } = useQuery({
+    queryKey: ["featured-products"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("products").select("*").eq("is_featured", true).order("updated_at", { ascending: false, nullsFirst: false }).limit(8).abortSignal(AbortSignal.timeout(12000));
+      if (error) throw error;
+      return (data || []) as Product[];
+    }, retry: 1,
+  });
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const navigate = useNavigate();
   const { addToCart } = useCart();
 
   useEffect(() => {
-    fetchProducts();
     fetchCategories();
 
     // Subscribe to realtime updates
     const productsChannel = supabase
-      .channel('products-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
-        fetchProducts();
+      .channel(`home-products-${crypto.randomUUID()}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'products' }, () => {
+        queryClient.invalidateQueries({ queryKey: ["featured-products"] });
+        queryClient.invalidateQueries({ queryKey: ["daily-offers"] });
       })
       .subscribe();
 
@@ -63,25 +73,6 @@ const Home = () => {
       supabase.removeChannel(categoriesChannel);
     };
   }, []);
-
-  const fetchProducts = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .eq("is_featured", true)
-        .order("updated_at", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false, nullsFirst: false })
-        .limit(8);
-
-      if (error) throw error;
-      setProducts(data || []);
-    } catch (error) {
-      console.error("Error fetching products:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const fetchCategories = async () => {
     try {
@@ -141,52 +132,39 @@ const Home = () => {
         {/* Banners Section */}
         <BannersSection />
 
-        {/* Categories Section - Dropdown */}
-        {categories.length > 0 && (
-          <section className="py-10 bg-muted/50">
-            <div className="container mx-auto px-4 max-w-md">
-              <h2 className="text-2xl md:text-3xl font-display font-bold text-center mb-5 text-gradient-gold">
-                الأقسام
-              </h2>
-              <Select onValueChange={(value) => navigate(`/products?category=${value}`)}>
-                <SelectTrigger className="h-12 text-base border-2 border-primary/30 bg-background">
-                  <SelectValue placeholder="اختر القسم" />
-                </SelectTrigger>
-                <SelectContent>
-                  {categories.map((category) => (
-                    <SelectItem key={category.id} value={category.id} className="text-base">
-                      {category.name_ar}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </section>
-        )}
+        <DailyOffers />
 
         {/* Products Section */}
         <section className="py-20 bg-background">
           <div className="container mx-auto px-4">
-          <div className="flex items-center justify-between mb-12">
-            <h2 className="text-3xl md:text-4xl font-display font-bold text-gradient-gold">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <h2 className="text-2xl md:text-4xl font-display font-bold text-gradient-gold">
               منتجاتنا المميزة
             </h2>
+            <div className="flex items-center gap-2">
+              {categories.length > 0 && <Select onValueChange={value => navigate(`/products?category=${encodeURIComponent(value)}`)}>
+                <SelectTrigger aria-label="فلتر الأقسام" className="h-9 w-32 bg-primary text-primary-foreground border-primary text-xs"><SelectValue placeholder="الأقسام" /></SelectTrigger>
+                <SelectContent>{categories.map(category => <SelectItem key={category.id} value={category.id}>{category.name_ar || category.name}</SelectItem>)}</SelectContent>
+              </Select>}
             <Link to="/products">
               <Button variant="outline" className="border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground transition-colors">
                 عرض الكل
                 <ArrowLeft className="mr-2 h-4 w-4" />
               </Button>
             </Link>
+            </div>
           </div>
 
           {loading ? (
             <div className="text-center py-20">
               <p className="text-xl text-muted-foreground">جاري التحميل...</p>
             </div>
+          ) : isError ? (
+            <div className="text-center py-12 space-y-4" role="alert"><p>تعذر تحميل المنتجات المميزة</p><Button variant="outline" onClick={() => refetch()}>إعادة المحاولة</Button></div>
           ) : products.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
               {products.map((product) => {
-                const currentPrice = product.is_offer && product.offer_price ? product.offer_price : product.price;
+                const currentPrice = effectivePrice(product);
                 
                 return (
                   <Card key={product.id} className="group overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-2 bg-card border-2 border-border hover:border-primary">

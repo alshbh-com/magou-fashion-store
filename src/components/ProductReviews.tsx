@@ -22,6 +22,7 @@ interface Review {
 const ProductReviews = ({ productId }: { productId: string }) => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [openImage, setOpenImage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -36,15 +37,18 @@ const ProductReviews = ({ productId }: { productId: string }) => {
 
   const fetchReviews = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("reviews")
-      .select("*")
-      .eq("product_id", productId)
-      .eq("is_approved", true)
-      .order("created_at", { ascending: false });
-    setReviews(data || []);
-    setLoading(false);
+    setLoadError(false);
+    try {
+      const { data, error } = await supabase.from("reviews").select("*").eq("product_id", productId).eq("is_approved", true).order("created_at", { ascending: false }).abortSignal(AbortSignal.timeout(12000));
+      if (error) throw error;
+      setReviews(data || []);
+    } catch { setLoadError(true); } finally { setLoading(false); }
   };
+
+  useEffect(() => {
+    const channel = supabase.channel(`product-reviews-${crypto.randomUUID()}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'reviews', filter: `product_id=eq.${productId}` }, fetchReviews).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [productId]);
 
   const avg =
     reviews.length > 0
@@ -53,7 +57,7 @@ const ProductReviews = ({ productId }: { productId: string }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!comment && !file) {
+    if (!comment.trim() && !file) {
       toast.error("اكتب تعليقاً أو أرفق صورة");
       return;
     }
@@ -62,6 +66,7 @@ const ProductReviews = ({ productId }: { productId: string }) => {
       let imageUrl: string | null = null;
       if (file) imageUrl = await uploadImageToImgbb(file);
       const { error } = await supabase.from("reviews").insert({
+        id: crypto.randomUUID(),
         product_id: productId,
         customer_name: name || null,
         comment: comment || null,
@@ -89,7 +94,7 @@ const ProductReviews = ({ productId }: { productId: string }) => {
     <div className="mt-8 border-t pt-8">
       <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
         <div>
-          <h2 className="text-xl font-bold">التعليقات والتقييمات ({reviews.length})</h2>
+          {reviews.length > 0 && <h2 className="text-xl font-bold">التعليقات والتقييمات ({reviews.length})</h2>}
           {reviews.length > 0 && (
             <div className="flex items-center gap-2 mt-1">
               <div className="flex">
@@ -121,7 +126,7 @@ const ProductReviews = ({ productId }: { productId: string }) => {
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <Label>اسمك (اختياري)</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div>
               <Label>التقييم</Label>
@@ -146,7 +151,7 @@ const ProductReviews = ({ productId }: { productId: string }) => {
             </div>
             <div>
               <Label>تعليقك</Label>
-              <Textarea
+              <Textarea maxLength={2000}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 rows={3}
@@ -179,11 +184,9 @@ const ProductReviews = ({ productId }: { productId: string }) => {
         <div className="flex justify-center py-8">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
         </div>
-      ) : reviews.length === 0 ? (
-        <p className="text-center text-muted-foreground py-8">
-          لا توجد تعليقات بعد. كن أول من يقيّم!
-        </p>
-      ) : (
+      ) : loadError ? (
+        <div role="alert"><p>تعذر تحميل التقييمات</p><Button variant="outline" onClick={fetchReviews}>إعادة المحاولة</Button></div>
+      ) : reviews.length === 0 ? null : (
         <div className="space-y-3">
           {reviews.map((r) => (
             <Card key={r.id} className="p-4">

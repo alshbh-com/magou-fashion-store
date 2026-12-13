@@ -49,6 +49,8 @@ interface Product {
   show_in_offers?: boolean;
   show_in_new_arrivals?: boolean;
   free_shipping?: boolean;
+  show_in_daily_offers?: boolean;
+  offer_expires_at?: string | null;
 }
 
 interface Category {
@@ -81,6 +83,8 @@ const ProductsManagement = () => {
     show_in_offers: false,
     show_in_new_arrivals: false,
     free_shipping: false,
+    show_in_daily_offers: false,
+    offer_expires_at: "",
   });
   const [mainImageFile, setMainImageFile] = useState<File | null>(null);
   const [additionalImageFiles, setAdditionalImageFiles] = useState<File[]>([]);
@@ -187,6 +191,8 @@ const ProductsManagement = () => {
         show_in_offers: formData.show_in_offers,
         show_in_new_arrivals: formData.show_in_new_arrivals,
         free_shipping: formData.free_shipping,
+        show_in_daily_offers: formData.show_in_daily_offers,
+        offer_expires_at: formData.offer_expires_at ? new Date(formData.offer_expires_at).toISOString() : null,
         updated_at: new Date().toISOString(),
       };
 
@@ -335,6 +341,8 @@ const ProductsManagement = () => {
       show_in_offers: !!product.show_in_offers,
       show_in_new_arrivals: !!product.show_in_new_arrivals,
       free_shipping: !!product.free_shipping,
+      show_in_daily_offers: !!product.show_in_daily_offers,
+      offer_expires_at: product.offer_expires_at ? (() => { const d = new Date(product.offer_expires_at); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0,16); })() : "",
     });
     setMainImageFile(null);
     setAdditionalImageFiles([]);
@@ -358,6 +366,8 @@ const ProductsManagement = () => {
       show_in_offers: false,
       show_in_new_arrivals: false,
       free_shipping: false,
+    show_in_daily_offers: false,
+    offer_expires_at: "",
     });
     setMainImageFile(null);
     setAdditionalImageFiles([]);
@@ -617,6 +627,7 @@ const ProductsManagement = () => {
 
               <div className="border-t pt-4 space-y-3">
                 <Label className="text-sm font-semibold">الأقسام التي يظهر فيها المنتج</Label>
+                <div className="flex items-center gap-2"><Switch id="daily-offers" checked={formData.show_in_daily_offers} onCheckedChange={checked => setFormData({ ...formData, show_in_daily_offers: checked })} /><Label htmlFor="daily-offers">يظهر في عروض اليوم</Label></div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="flex items-center gap-2">
                     <Switch
@@ -647,6 +658,8 @@ const ProductsManagement = () => {
 
               {formData.is_offer && (
                 <div>
+                  <Label htmlFor="offer-expires">انتهاء العرض (اختياري)</Label>
+                  <Input id="offer-expires" type="datetime-local" value={formData.offer_expires_at} onChange={e => setFormData({ ...formData, offer_expires_at: e.target.value })} />
                   <Label htmlFor="offer_price">سعر العرض (جنيه)</Label>
                   <Input
                     id="offer_price"
