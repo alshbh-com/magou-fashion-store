@@ -47,7 +47,7 @@ const Cart = () => {
         setAvailableColors(prev => ({ ...prev, [productId]: colorsRes.data }));
       }
       if (sizesRes.data) {
-        setAvailableSizes(prev => ({ ...prev, [productId]: sizesRes.data }));
+        setAvailableSizes(prev => ({ ...prev, [productId]: sizesRes.data.filter(s => s.stock_quantity > 0) }));
       }
     } catch (error) {
       console.error("Error fetching product options:", error);

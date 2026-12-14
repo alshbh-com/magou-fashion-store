@@ -1,3 +1,4 @@
+import { effectivePrice } from "@/lib/storeRules";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,6 +16,7 @@ interface Product {
   name: string;
   price: number;
   offer_price: number | null;
+  offer_expires_at?: string | null;
   is_offer: boolean;
   is_featured?: boolean | null;
   image_url: string | null;
@@ -41,6 +43,12 @@ const Products = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>(searchParams.get("category") || "all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [sizeFilter, setSizeFilter] = useState("all");
+  const [colorFilter, setColorFilter] = useState("all");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [sizeOptions, setSizeOptions] = useState<{ product_id: string; size_name: string; price: number; stock_quantity: number }[]>([]);
+  const [colorOptions, setColorOptions] = useState<{ product_id: string; color_name_ar: string }[]>([]);
   const [sortBy, setSortBy] = useState("default");
   const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -50,6 +58,7 @@ const Products = () => {
   useEffect(() => {
     fetchProducts();
     fetchCategories();
+    Promise.all([supabase.from("product_sizes").select("product_id,size_name,price,stock_quantity").gt("stock_quantity",0), supabase.from("product_colors").select("product_id,color_name_ar")]).then(([sizes,colors]) => { setSizeOptions(sizes.data || []); setColorOptions(colors.data || []); });
 
     // Subscribe to realtime updates
     const productsChannel = supabase
@@ -74,7 +83,7 @@ const Products = () => {
 
   useEffect(() => {
     filterAndSortProducts();
-  }, [products, searchQuery, sortBy, selectedCategory]);
+  }, [products, searchQuery, sortBy, selectedCategory, sizeFilter, colorFilter, minPrice, maxPrice, sizeOptions, colorOptions]);
 
   useEffect(() => {
     const categoryFromUrl = searchParams.get("category") || "all";
@@ -140,6 +149,10 @@ const { data, error } = await supabase
       );
     }
 
+    if (sizeFilter !== "all") filtered = filtered.filter(p => sizeOptions.some(s => s.product_id === p.id && s.size_name === sizeFilter));
+    if (colorFilter !== "all") filtered = filtered.filter(p => colorOptions.some(c => c.product_id === p.id && c.color_name_ar === colorFilter));
+    filtered = filtered.filter(p => { const size = sizeOptions.find(s => s.product_id === p.id && s.size_name === sizeFilter); const price = size ? size.price : effectivePrice(p); return (!minPrice || price >= Number(minPrice)) && (!maxPrice || price <= Number(maxPrice)); });
+
     // Sort
     switch (sortBy) {
       case "default":
@@ -147,15 +160,15 @@ const { data, error } = await supabase
         break;
       case "price-asc":
         filtered.sort((a, b) => {
-          const priceA = a.is_offer && a.offer_price ? a.offer_price : a.price;
-          const priceB = b.is_offer && b.offer_price ? b.offer_price : b.price;
+          const priceA = effectivePrice(a);
+          const priceB = effectivePrice(b);
           return priceA - priceB;
         });
         break;
       case "price-desc":
         filtered.sort((a, b) => {
-          const priceA = a.is_offer && a.offer_price ? a.offer_price : a.price;
-          const priceB = b.is_offer && b.offer_price ? b.offer_price : b.price;
+          const priceA = effectivePrice(a);
+          const priceB = effectivePrice(b);
           return priceB - priceA;
         });
         break;
@@ -235,10 +248,16 @@ const { data, error } = await supabase
         </Select>
       </div>
 
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+        <Select value={sizeFilter} onValueChange={setSizeFilter}><SelectTrigger aria-label="فلتر المقاس"><SelectValue placeholder="المقاس" /></SelectTrigger><SelectContent><SelectItem value="all">كل المقاسات</SelectItem>{[...new Set(sizeOptions.map(s => s.size_name).filter(Boolean))].map(size => <SelectItem key={size} value={size}>{size}</SelectItem>)}</SelectContent></Select>
+        <Select value={colorFilter} onValueChange={setColorFilter}><SelectTrigger aria-label="فلتر اللون"><SelectValue placeholder="اللون" /></SelectTrigger><SelectContent><SelectItem value="all">كل الألوان</SelectItem>{[...new Set(colorOptions.map(c => c.color_name_ar).filter(Boolean))].map(color => <SelectItem key={color} value={color}>{color}</SelectItem>)}</SelectContent></Select>
+        <Input type="number" min="0" aria-label="أقل سعر" placeholder="أقل سعر" value={minPrice} onChange={e => setMinPrice(e.target.value)} />
+        <Input type="number" min="0" aria-label="أعلى سعر" placeholder="أعلى سعر" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} />
+      </div>
       {/* Products Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {filteredProducts.map((product) => {
-          const currentPrice = product.is_offer && product.offer_price ? product.offer_price : product.price;
+          const currentPrice = effectivePrice(product);
           
           return (
             <Card 

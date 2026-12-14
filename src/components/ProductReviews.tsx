@@ -27,6 +27,9 @@ const ProductReviews = ({ productId }: { productId: string }) => {
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [name, setName] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [orderPhone, setOrderPhone] = useState("");
+  const [website, setWebsite] = useState("");
   const [comment, setComment] = useState("");
   const [rating, setRating] = useState(5);
   const [file, setFile] = useState<File | null>(null);
@@ -61,19 +64,17 @@ const ProductReviews = ({ productId }: { productId: string }) => {
       toast.error("اكتب تعليقاً أو أرفق صورة");
       return;
     }
+    if (website) return;
+    if (!/^\d+$/.test(orderNumber) || !/^01[0125]\d{8}$/.test(orderPhone)) return toast.error("أدخل رقم الطلب ورقم الموبايل المستخدم في الطلب");
     setSubmitting(true);
     try {
       let imageUrl: string | null = null;
       if (file) imageUrl = await uploadImageToImgbb(file);
-      const { error } = await supabase.from("reviews").insert({
-        id: crypto.randomUUID(),
-        product_id: productId,
-        customer_name: name || null,
-        comment: comment || null,
-        image_url: imageUrl,
-        rating,
-        source: "customer",
-        is_approved: false,
+      const { error } = await supabase.rpc("submit_order_review", {
+        p_order_number: Number(orderNumber), p_phone: orderPhone,
+        p_product_id: productId,
+        p_customer_name: name.trim() || null, p_comment: comment.trim() || null,
+        p_image_url: imageUrl, p_rating: rating,
       });
       if (error) throw error;
       toast.success("تم استلام تقييمك، سيظهر بعد المراجعة");
@@ -83,8 +84,7 @@ const ProductReviews = ({ productId }: { productId: string }) => {
       setFile(null);
       setShowForm(false);
     } catch (err) {
-      console.error(err);
-      toast.error("فشل الإرسال");
+      toast.error(err && typeof err === "object" && "message" in err ? String(err.message) : "فشل الإرسال");
     } finally {
       setSubmitting(false);
     }
@@ -124,6 +124,9 @@ const ProductReviews = ({ productId }: { productId: string }) => {
       {showForm && (
         <Card className="p-4 mb-6 space-y-3">
           <form onSubmit={handleSubmit} className="space-y-3">
+            <div className="hidden" aria-hidden="true"><Input tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} /></div>
+            <div><Label htmlFor="review-order">رقم الطلب</Label><Input id="review-order" inputMode="numeric" value={orderNumber} onChange={e => setOrderNumber(e.target.value)} required /></div>
+            <div><Label htmlFor="review-phone">موبايل الطلب</Label><Input id="review-phone" type="tel" maxLength={11} value={orderPhone} onChange={e => setOrderPhone(e.target.value)} required /></div>
             <div>
               <Label>اسمك (اختياري)</Label>
               <Input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />

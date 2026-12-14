@@ -1,14 +1,19 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { MessageCircle } from "lucide-react";
 
 const WhatsAppButton = () => {
-  const phoneNumber = "201109427245";
+  const { data } = useQuery({ queryKey: ["shop-settings"], queryFn: async () => { const { data, error } = await supabase.from("shop_settings").select("whatsapp_number").eq("id", "store").single(); if (error) throw error; return data; } });
+  const phoneNumber = data?.whatsapp_number;
   const message = " مرحباً، أود الاستفسار ";
 
   const handleWhatsAppClick = () => {
+    if (!phoneNumber) return;
     const url = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank");
   };
 
+  if (!phoneNumber) return null;
   return (
     <button
       onClick={handleWhatsAppClick}

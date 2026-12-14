@@ -1,3 +1,4 @@
+import { effectivePrice, quantityPrice } from "@/lib/storeRules";
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,7 +40,8 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [items, setItems] = useState<CartItem[]>(() => {
     const saved = localStorage.getItem("cart");
     if (saved) {
-      const parsed = JSON.parse(saved);
+      let parsed: CartItem[] = [];
+      try { const value = JSON.parse(saved); if (Array.isArray(value)) parsed = value.filter(item => item && typeof item.id === "string" && Number.isFinite(item.quantity) && item.quantity > 0 && Number.isFinite(item.price)); } catch { return []; }
       // Ensure all items have cartItemId
       return parsed.map((item: CartItem) => ({
         ...item,
@@ -56,11 +58,12 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
   const addToCart = async (item: Omit<CartItem, "quantity"> & { quantity?: number }) => {
     try {
       const qty = item.quantity || 1;
+      if (!Number.isInteger(qty) || qty < 1 || qty + items.filter(i => i.id === item.id).reduce((sum,i) => sum+i.quantity,0) > 24) { toast.error("الحد الأقصى 24 قطعة لكل منتج"); return; }
       
       // Check for existing item with same specs
       const existing = items.find((i) => 
         i.id === item.id && 
-        i.size === item.size &&
+        i.size === item.size && i.color === item.color && i.package_id === item.package_id &&
         JSON.stringify(i.color_options) === JSON.stringify(item.color_options)
       );
       
@@ -118,10 +121,16 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     // Find the item to get its product id
     const targetItem = items.find(i => i.cartItemId === cartItemId);
     if (!targetItem) return;
+    const otherQuantity = items.filter(i => i.id === targetItem.id && i.cartItemId !== cartItemId).reduce((sum,i) => sum+i.quantity,0);
+    if (!Number.isInteger(quantity) || quantity + otherQuantity > 24) return void toast.error("الحد الأقصى 24 قطعة لكل منتج");
+    if (targetItem.package_id && targetItem.package_price != null) {
+      setItems(prev => prev.map(i => i.cartItemId === cartItemId ? { ...i, quantity } : i));
+      return;
+    }
     
     // Fetch product and offers to recalculate price based on quantity
     try {
-      const [offersRes, productRes] = await Promise.all([
+      const [offersRes, productRes, sizesRes] = await Promise.all([
         supabase
           .from("product_offers")
           .select("*")
@@ -129,10 +138,15 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
           .order("min_quantity", { ascending: true }),
         supabase
           .from("products")
-          .select("price, offer_price, is_offer")
+          .select("price, offer_price, is_offer, offer_expires_at, stock_quantity")
           .eq("id", targetItem.id)
-          .single()
+          .single(),
+        supabase.from("product_sizes").select("price,stock_quantity,size_name").eq("product_id", targetItem.id)
       ]);
+      if (offersRes.error || productRes.error || sizesRes.error) throw new Error("Price lookup failed");
+      const chosenSize = sizesRes.data?.find(s => s.size_name === targetItem.size);
+      if (targetItem.size && !chosenSize) return void toast.error("المقاس لم يعد متاحاً");
+      if (quantity > (chosenSize?.stock_quantity ?? productRes.data?.stock_quantity ?? 0)) return void toast.error("الكمية المطلوبة غير متاحة");
       
       setItems((prev) =>
         prev.map((item) => {
@@ -142,9 +156,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
             // Effective unit price after the product-level offer (if any) — this is what
             // free-shipping tiers must use, not the pre-discount list price.
             const productPrice = productRes.data?.price ?? originalPrice;
-            const effectiveBase = (productRes.data?.is_offer && productRes.data?.offer_price)
-              ? productRes.data.offer_price
-              : productPrice;
+            const effectiveBase = chosenSize && chosenSize.price > 0 ? chosenSize.price : effectivePrice(productRes.data || { price: productPrice });
 
             let unitPrice = effectiveBase;
             
@@ -161,7 +173,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
                 } else {
                   // offer_price is a discount amount to subtract from total (applied on the effective base)
                   const subtotal = effectiveBase * quantity;
-                  const finalTotal = subtotal - applicableOffer.offer_price;
+                  const finalTotal = Math.max(0, subtotal - applicableOffer.offer_price);
                   unitPrice = finalTotal / quantity;
                 }
               }
@@ -179,14 +191,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
       );
     } catch (error) {
       console.error("Error fetching offers:", error);
-      setItems((prev) =>
-        prev.map((item) => {
-          if (item.cartItemId === cartItemId) {
-            return { ...item, quantity };
-          }
-          return item;
-        })
-      );
+      toast.error("تعذر تحديث الكمية، حاول مرة أخرى");
     }
   };
 

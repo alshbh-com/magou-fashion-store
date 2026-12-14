@@ -26,7 +26,11 @@ const Reviews = () => {
   const [formOpen, setFormOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [name, setName] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [orderPhone, setOrderPhone] = useState("");
+  const [website, setWebsite] = useState("");
   const [comment, setComment] = useState("");
+  const [rating, setRating] = useState(5);
   const [file, setFile] = useState<File | null>(null);
 
   useEffect(() => {
@@ -55,19 +59,19 @@ const Reviews = () => {
       toast.error("اكتب تعليقاً أو أرفق صورة");
       return;
     }
+    if (website) return;
+    if (!/^\d+$/.test(orderNumber) || !/^01[0125]\d{8}$/.test(orderPhone)) return toast.error("أدخل رقم الطلب ورقم الموبايل المستخدم في الطلب");
     setSubmitting(true);
     try {
       let imageUrl: string | null = null;
       if (file) {
         imageUrl = await uploadImageToImgbb(file);
       }
-      const { error } = await supabase.from("reviews").insert({
-        id: crypto.randomUUID(),
-        customer_name: name || null,
-        comment: comment || null,
-        image_url: imageUrl,
-        source: "customer",
-        is_approved: false,
+      const { error } = await supabase.rpc("submit_order_review", {
+        p_order_number: Number(orderNumber), p_phone: orderPhone,
+        p_product_id: null,
+        p_customer_name: name.trim() || null, p_comment: comment.trim() || null,
+        p_image_url: imageUrl, p_rating: rating,
       });
       if (error) throw error;
       toast.success("تم استلام تقييمك، سيتم مراجعته قبل النشر");
@@ -76,8 +80,7 @@ const Reviews = () => {
       setFile(null);
       setFormOpen(false);
     } catch (err) {
-      console.error(err);
-      toast.error("فشل في إرسال التقييم");
+      toast.error(err && typeof err === "object" && "message" in err ? String(err.message) : "فشل في إرسال التقييم");
     } finally {
       setSubmitting(false);
     }
@@ -103,10 +106,14 @@ const Reviews = () => {
               <DialogTitle>أرسل تقييمك</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="hidden" aria-hidden="true"><Input tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} /></div>
+              <div><Label htmlFor="review-order">رقم الطلب</Label><Input id="review-order" inputMode="numeric" value={orderNumber} onChange={e => setOrderNumber(e.target.value)} required /></div>
+              <div><Label htmlFor="review-phone">موبايل الطلب</Label><Input id="review-phone" type="tel" maxLength={11} value={orderPhone} onChange={e => setOrderPhone(e.target.value)} required /></div>
               <div>
                 <Label>اسمك (اختياري)</Label>
                 <Input maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
               </div>
+              <div><Label>التقييم</Label><div className="flex gap-1">{[1,2,3,4,5].map(i => <Button type="button" key={i} variant="ghost" size="icon" aria-label={`${i} نجوم`} onClick={() => setRating(i)}><Star className={i <= rating ? "fill-primary text-primary" : "text-muted-foreground"} /></Button>)}</div></div>
               <div>
                 <Label>تعليقك</Label>
                 <Textarea maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />

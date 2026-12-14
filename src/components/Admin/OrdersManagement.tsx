@@ -343,6 +343,25 @@ const OrdersManagement = () => {
     }
   };
 
+  const exportOrders = async () => {
+    try {
+      const { default: ExcelJS } = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet("الطلبات", { views: [{ rightToLeft: true }] });
+      sheet.columns = [
+        { header: "رقم الطلب", key: "number", width: 16 }, { header: "العميل", key: "name", width: 24 },
+        { header: "الموبايل", key: "phone", width: 20 }, { header: "العنوان", key: "address", width: 45 },
+        { header: "المحافظة", key: "city", width: 20 }, { header: "الإجمالي", key: "total", width: 16 },
+        { header: "الحالة", key: "status", width: 20 }, { header: "التاريخ", key: "date", width: 25 },
+      ];
+      filteredOrders.forEach(o => sheet.addRow({ number: o.order_number, name: o.customer_name, phone: o.customer_phone, address: o.customer_address, city: o.customer_city, total: Number(o.total || 0), status: o.status, date: o.created_at }));
+      const buffer = await workbook.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const link = document.createElement("a"); link.href = url; link.download = "magou-group-orders.xlsx"; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { toast.error("تعذر تصدير الطلبات"); }
+  };
+
   const getStatusBadge = (status: string) => {
     const statusColors: Record<string, string> = {
       pending: "bg-orange-100 text-orange-800",
@@ -353,9 +372,11 @@ const OrdersManagement = () => {
     };
 
     const statusLabels: Record<string, string> = {
-      pending: "قيد الانتظار",
-      confirmed: "تم التأكيد",
-      shipped: "تعديل",
+      pending: "جديد",
+      confirmed: "تم التاكيد",
+      shipped: "اتشحن",
+      delivered: "اتسلم",
+      returned: "مرتجع",
       cancelled: "ملغي",
       transferred: "تم النقل للسيستم",
     };
@@ -390,6 +411,8 @@ const OrdersManagement = () => {
       shipped: 0,
       cancelled: 0,
       transferred: 0,
+      delivered: 0,
+      returned: 0,
     };
     orders.forEach(o => {
         if (o.status && counts[o.status] !== undefined) {
@@ -414,6 +437,7 @@ const OrdersManagement = () => {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <h2 className="text-2xl font-bold">إدارة الطلبات</h2>
+          <Button variant="outline" onClick={exportOrders}>تصدير Excel</Button>
           <div className="flex items-center gap-4 flex-wrap">
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-muted-foreground" />
@@ -423,9 +447,11 @@ const OrdersManagement = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">الكل ({statusCounts.all})</SelectItem>
-                  <SelectItem value="pending">قيد الانتظار ({statusCounts.pending})</SelectItem>
-                  <SelectItem value="confirmed">تم التأكيد ({statusCounts.confirmed})</SelectItem>
-                  <SelectItem value="shipped">تعديل ({statusCounts.shipped})</SelectItem>
+                  <SelectItem value="pending">جديد ({statusCounts.pending})</SelectItem>
+                  <SelectItem value="confirmed">تم التاكيد ({statusCounts.confirmed})</SelectItem>
+                  <SelectItem value="shipped">اتشحن ({statusCounts.shipped})</SelectItem>
+                  <SelectItem value="delivered">اتسلم ({statusCounts.delivered})</SelectItem>
+                  <SelectItem value="returned">مرتجع ({statusCounts.returned})</SelectItem>
                   <SelectItem value="cancelled">ملغي ({statusCounts.cancelled})</SelectItem>
                   <SelectItem value="transferred">تم النقل للسيستم ({statusCounts.transferred})</SelectItem>
                 </SelectContent>
@@ -601,9 +627,11 @@ const OrdersManagement = () => {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="pending">قيد الانتظار</SelectItem>
-                        <SelectItem value="confirmed">تم التأكيد</SelectItem>
-                        <SelectItem value="shipped">تعديل</SelectItem>
+                        <SelectItem value="pending">جديد</SelectItem>
+                        <SelectItem value="confirmed">تم التاكيد</SelectItem>
+                        <SelectItem value="shipped">اتشحن</SelectItem>
+                        <SelectItem value="delivered">اتسلم</SelectItem>
+                        <SelectItem value="returned">مرتجع</SelectItem>
                         <SelectItem value="cancelled">ملغي</SelectItem>
                         <SelectItem value="transferred">تم النقل للسيستم</SelectItem>
                       </SelectContent>

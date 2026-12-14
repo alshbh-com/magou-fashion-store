@@ -1,3 +1,5 @@
+import { validEgyptianPhone } from "@/lib/storeRules";
+import { useQuery } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
@@ -29,6 +31,9 @@ const Checkout = () => {
   const { items, totalPrice, clearCart } = useCart();
   const [governorates, setGovernorates] = useState<Governorate[]>([]);
   const [loading, setLoading] = useState(false);
+  const [completed, setCompleted] = useState<{ number: number; total: number } | null>(null);
+  const [website, setWebsite] = useState("");
+  const { data: settings } = useQuery({ queryKey: ["shop-settings"], queryFn: async () => { const { data, error } = await supabase.from("shop_settings").select("whatsapp_number").eq("id", "store").single(); if (error) throw error; return data; } });
   const [hasFreeShipping, setHasFreeShipping] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -45,6 +50,7 @@ const Checkout = () => {
   const [couponLoading, setCouponLoading] = useState(false);
 
   useEffect(() => {
+    if (completed) return;
     if (items.length === 0) {
       navigate("/cart");
       return;
@@ -69,7 +75,7 @@ const Checkout = () => {
     if (combinedNotes) {
       setFormData(prev => ({ ...prev, notes: combinedNotes }));
     }
-  }, [items, navigate]);
+  }, [items, navigate, completed]);
 
   const checkFreeShipping = async () => {
     if (items.length === 0) return setHasFreeShipping(false);
@@ -115,11 +121,7 @@ const Checkout = () => {
   };
 
   const validatePhoneNumber = (phone: string) => {
-    const cleanPhone = phone.replace(/\D/g, '');
-    if (cleanPhone.length !== 11) return "يجب أن يتكون رقم الهاتف من 11 رقمًا";
-    if (!cleanPhone.startsWith('01')) return "يجب أن يبدأ رقم الهاتف بـ 01";
-    if (!/^\d+$/.test(cleanPhone)) return "يجب أن يحتوي رقم الهاتف على أرقام فقط";
-    return "";
+    return validEgyptianPhone(phone) ? "" : "أدخل رقم موبايل مصري صحيح من 11 رقماً";
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -175,6 +177,11 @@ const Checkout = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (website) return;
+    if (loading || items.length === 0) return;
+    if (formData.name.trim().length < 2 || formData.name.length > 100) return toast.error("أدخل اسم العميل بصورة صحيحة");
+    if (formData.address.trim().length < 8 || formData.address.length > 500) return toast.error("أدخل عنواناً تفصيلياً يشمل الشارع والمنزل");
+    if (formData.phone2 && !validEgyptianPhone(formData.phone2)) return toast.error("رقم الموبايل البديل غير صحيح");
     if (!formData.phone) {
       toast.error("الرجاء إدخال رقم الهاتف");
       setPhoneError("رقم الهاتف مطلوب");
@@ -194,6 +201,7 @@ const Checkout = () => {
       let customerId = existingCustomer?.id;
       if (!customerId) {
         const { data: newC, error: cErr } = await supabase.from("customers").insert({
+          id: crypto.randomUUID(),
           name: formData.name, phone: formData.phone, address: formData.address,
           city: selectedGovernorate.name, governorate_id: selectedGovernorate.id,
         }).select().single();
@@ -253,14 +261,7 @@ const Checkout = () => {
           customer_phone: formData.phone,
           discount_amount: discountAmount,
         });
-        // Increment used_count
-        const { data: cur } = await supabase
-          .from("coupons").select("used_count").eq("id", appliedCoupon.id).single();
-        if (cur) {
-          await supabase.from("coupons")
-            .update({ used_count: (cur.used_count || 0) + 1 })
-            .eq("id", appliedCoupon.id);
-        }
+
       }
 
       // Update stock
@@ -281,22 +282,9 @@ const Checkout = () => {
         })),
         finalTotal,
       );
+      setCompleted({ number: order.order_number, total: finalTotal });
       clearCart();
 
-      const successDiv = document.createElement('div');
-      successDiv.className = 'fixed inset-0 z-50 flex items-center justify-center bg-background/95 backdrop-blur-sm animate-in fade-in duration-300';
-      successDiv.innerHTML = `
-        <div class="text-center space-y-6 p-8">
-          <div class="text-6xl mb-4">✓</div>
-          <h2 class="text-3xl font-bold text-primary">تم تأكيد الطلب الخاص بكم</h2>
-          <p class="text-xl text-muted-foreground">شكراً على استخدامك متجر ماجو فاشون</p>
-          <p class="text-lg">وسيتم التواصل معك قريباً</p>
-        </div>`;
-      document.body.appendChild(successDiv);
-      setTimeout(() => {
-        successDiv.classList.add('animate-out', 'fade-out', 'duration-300');
-        setTimeout(() => { document.body.removeChild(successDiv); navigate("/"); }, 300);
-      }, 5000);
     } catch (error: any) {
       console.error("Error creating order:", error);
       toast.error("حدث خطأ أثناء إرسال الطلب");
@@ -304,6 +292,13 @@ const Checkout = () => {
       setLoading(false);
     }
   };
+
+  if (completed) return <div className="container mx-auto max-w-xl px-4 py-16 text-center space-y-6">
+    <h1 className="text-2xl font-bold text-primary">تم تاكيد الطلب الخاص بكم شكرا ع استخدامك متجر ماجو فاشون وسيتم التواصل معك قريبا</h1>
+    <p className="font-semibold">رقم الطلب #{completed.number}</p><p>{completed.total.toFixed(2)} جنيه</p>
+    {settings?.whatsapp_number && <Button asChild><a href={`https://wa.me/${settings.whatsapp_number}?text=${encodeURIComponent(`تأكيد الطلب رقم ${completed.number} من Magou Group، الإجمالي ${completed.total.toFixed(2)} جنيه`)}`} target="_blank" rel="noopener noreferrer">إرسال تأكيد واتساب</a></Button>}
+    <Button variant="outline" onClick={() => navigate("/")}>العودة للمتجر</Button>
+  </div>;
 
   const discountAmount = appliedCoupon?.discount_amount || 0;
   const shippingCost = hasFreeShipping ? 0 : (selectedGovernorate?.shipping_cost || 0);
