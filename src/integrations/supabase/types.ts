@@ -453,6 +453,7 @@ export type Database = {
           created_at: string | null
           id: string
           product_id: string | null
+          stock_quantity: number | null
         }
         ComputedFields: never
         Insert: {
@@ -462,6 +463,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           product_id?: string | null
+          stock_quantity?: number | null
         }
         Update: {
           color_code?: string | null
@@ -470,6 +472,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           product_id?: string | null
+          stock_quantity?: number | null
         }
         Relationships: []
       }
@@ -792,6 +795,10 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      place_store_order: {
+        Args: { p_coupon?: string; p_customer: Json; p_items: Json }
+        Returns: Json
       }
       submit_order_review: {
         Args: {
